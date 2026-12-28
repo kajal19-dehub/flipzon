@@ -117,11 +117,13 @@ export function Price({ v }: { v: Variant }) {
   )
 }
 export function Gallery({
+  saveRecent,
   photos,
   variants,
   heading,
   children,
 }: {
+  saveRecent: boolean
   photos: Photo[]
   variants: Variant[]
   heading: React.ReactNode
@@ -214,7 +216,7 @@ export function Gallery({
             </button>
           ))}
         </div>
-        <Actions detail stock={v.stock} id={v.id} />
+        <Actions detail saveRecent={saveRecent} stock={v.stock} id={v.id} />
         <small>SKU {v.sku}</small>
         {children}
       </div>

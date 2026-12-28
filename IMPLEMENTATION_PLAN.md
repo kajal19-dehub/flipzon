@@ -77,4 +77,7 @@ Use the supplied guide sections 1–16 as acceptance criteria. Preserve source, 
 - [x] Test the 19-item import twice with no duplicate inventory or sample credentials.
 - [x] Pin migrations and application connections to the same isolated schema for verification.
 - [x] Check signed and unsigned Render webhook responses and handle explicit order rejection.
+- [x] Verify Supabase transaction pooling against the hosted collection without changing inventory.
+- [x] Add a read-only Razorpay Orders check and a Render build identifier.
+- [x] Limit automatic recent product updates to signed-in buyers.
 - [ ] Complete a Razorpay Test Mode payment once the Orders API grants access.

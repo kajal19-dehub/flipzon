@@ -18,7 +18,11 @@ Set `APP_URL` and `NEXTAUTH_URL` to the exact HTTPS origin of the Render service
 
 The explicit command `npx.cmd tsx scripts/publish-collection.ts --publish-for-testing` adds the 19 fashion listings to an empty catalog. It creates the two required categories, a default checkout policy and the Flipzon store with a non-login seller record. It does not import development passwords, customers or orders. Repeat runs preserve existing listings, stock and prices. Keep this command separate from Render startup. Before trading, assign the store to an approved seller who can receive notifications and fulfill orders. Confirm product images, stock levels, pricing and shipping settings first.
 
-The current payment integration accepts test keys only. A refusal to create an order releases the reservation. A timeout retains the reservation until expiry or reconciliation. If the order API returns Access Denied, check Test Mode account permissions and the key pair in the Razorpay Dashboard.
+Flipzon automatically sets `pgbouncer=true` for Supabase transaction poolers on port 6543. Keep `DIRECT_URL` on a direct or session connection for migrations. To check a deployment, compare the `X-Flipzon-Revision` response header on the storefront with the first eight characters of the Git commit shown in Render.
+
+The current payment integration accepts test keys only. A refusal to create an order releases the reservation. A timeout retains the reservation until expiry or reconciliation.
+
+Run `npm run check:razorpay` in the service shell to check Orders API read access from the server without creating a purchase. It prints no order data or credentials. If it returns HTTP 400 with Access Denied, ask [Razorpay Support](https://razorpay.com/support/) to verify the account's [IP restrictions](https://razorpay.com/docs/errors/common) for Test Mode. Find the service's outbound addresses under [Connect → Outbound](https://render.com/docs/outbound-ip-addresses). A successful read still needs a separate test checkout and confirmation of delivery in the Razorpay webhook dashboard.
 
 ### Reopen the existing local showcase
 

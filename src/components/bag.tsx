@@ -12,10 +12,12 @@ export function Actions({
   id,
   stock,
   detail = false,
+  saveRecent = false,
 }: {
   id: string
   stock: number
   detail?: boolean
+  saveRecent?: boolean
 }) {
   const router = useRouter(),
     ready = useReady(),
@@ -26,13 +28,13 @@ export function Actions({
   const [item, setItem] = useState<ReturnType<typeof cartPreview>>()
   const seen = useRef('')
   useEffect(() => {
-    if (detail && seen.current !== id) {
+    if (saveRecent && seen.current !== id) {
       seen.current = id
       send('recent', { variantId: id }).catch(() =>
         note('Sign in as a buyer to save recent views.'),
       )
     }
-  }, [detail, id])
+  }, [saveRecent, id])
   async function pick(kind: string) {
     set(true)
     try {

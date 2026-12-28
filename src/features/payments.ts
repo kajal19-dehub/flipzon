@@ -39,6 +39,7 @@ export async function provider(path: string, body?: object, refundKey?: string) 
     },
     body: body ? JSON.stringify(body) : undefined,
     cache: 'no-store',
+    redirect: 'error',
     signal: AbortSignal.timeout(10000),
   })
   if (path === 'orders' && body && !res.ok) {
@@ -49,7 +50,9 @@ export async function provider(path: string, body?: object, refundKey?: string) 
       (res.status === 400 && error?.error?.description === 'Access Denied')
     ) {
       console.warn(
-        'Razorpay denied order creation. Check Test Mode credentials and account access.',
+        res.status === 400
+          ? 'Razorpay Orders access denied. Check outbound IP restrictions with Razorpay Support.'
+          : 'Razorpay denied order creation. Check Test Mode credentials and account access.',
         res.status,
       )
       throw new OrderAccessDenied('Razorpay could not start this payment. Your cart is saved.')

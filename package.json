@@ -10,6 +10,7 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "check:razorpay": "node scripts/check-razorpay.cjs",
     "e2e": "playwright test",
     "seed": "tsx prisma/seed.ts",
     "jobs": "tsx scripts/jobs.ts",

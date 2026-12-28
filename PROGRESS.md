@@ -1,5 +1,13 @@
 # Flipzon progress
 
+## 28 December 2026 · Hosted checkout
+
+The app now enables Prisma compatibility for Supabase transaction pooling on port 6543. Ten read-only transactions against the hosted store each returned 19 products with the original connection string. No data migration is needed.
+
+Guest product pages attempted a buyer-only history update and received HTTP 403 before adding an item to the cart. The gallery now checks buyer status before sending this request. Browser checks cover signed-in history updates and guest cart access.
+
+Render accepted a locally signed empty webhook and rejected an invalid signature. The Test Mode Orders API returned HTTP 400 Access Denied from the development machine. The new read-only diagnostic passed six simulated cases. Confirm account IP permissions with Razorpay, then repeat the check from Render and verify payment capture and webhook delivery before accepting orders.
+
 Local verification completed 22 December 2026. The boxes in IMPLEMENTATION_PLAN.md represent local implementation checkpoints. Live provider sign-off and production business approvals are separate. See docs/PROVIDERS.md for integration steps and README.md for commands.
 
 Initial inspection. Read complete supplied guide (filename suffix " (1)"). Empty workspace, no git or AGENTS.md. Node 20.20.1, npm 10.8.2. Docker engine offline. Using isolated PostgreSQL 18.

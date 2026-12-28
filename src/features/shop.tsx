@@ -1,5 +1,6 @@
 import { Actions, Review } from '@/components/bag'
 import { db, demo } from '@/lib/db'
+import { current } from '@/lib/session'
 import { money } from '@/lib/shared'
 import { details, filters, Item, publicWhere } from './catalog'
 import { Actor, Input, storeOf } from './auth'
@@ -127,6 +128,7 @@ export async function Catalog({ root, sub, q }: { root: string; sub?: string; q:
         >
           <Gallery
             key={p.id}
+            saveRecent={(await current())?.role === 'buyer'}
             photos={p.photos}
             variants={p.variants}
             heading={
