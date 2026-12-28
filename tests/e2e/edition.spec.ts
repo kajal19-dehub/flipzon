@@ -63,7 +63,7 @@ test('Flipzon collection, menu, responsive themes and shopping bag', async ({ pa
   }
   await main.getByRole('link', { name: 'Women', exact: true }).click()
   await expect(page).toHaveURL(/shop\/women$/)
-  await expect(main.locator('article')).toHaveCount(12)
+  await expect(main.locator('article')).toHaveCount(28)
   await main.getByLabel('Order by').selectOption('low')
   await expect(main.locator('h3').first()).toHaveText('Twine Scarf')
   await main.getByRole('link', { name: 'Men', exact: true }).click()

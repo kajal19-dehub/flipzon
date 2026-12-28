@@ -6,7 +6,7 @@ import { Savia } from '@/components/savia'
 import { Studio } from '@/features/studio'
 import { History } from '@/features/history'
 import { PaymentPage } from '@/features/checkout'
-import { Buyer } from '@/features/buyer'
+import { Buyer, SavedItems } from '@/features/buyer'
 import { Catalog, Listings } from '@/features/shop'
 import { redirect, notFound } from 'next/navigation'
 import { current, pendingAccount } from '@/lib/session'
@@ -46,6 +46,7 @@ export default async function Page({
   if (['products', 'search', 'categories', 'deals'].includes(root))
     return <Catalog root={root} sub={sub} q={q} />
   const u = await current()
+  if (!u && root === 'wishlist') return <SavedItems kind="wishlist" />
   if ((!u || u.role === 'buyer') && ['cart', 'checkout', 'orders'].includes(root)) {
     const owner = u ? { userId: u.id } : await guestOwner()
     if (root === 'checkout' && sub) {

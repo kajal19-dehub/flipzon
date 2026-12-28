@@ -89,11 +89,51 @@ export async function guest(op: string, d: Input) {
   } else jar.delete(name)
   return { message: 'Guest cart updated', item }
 }
+const savedName = 'flipzon-wishlist'
+export async function guestWishlist(): Promise<string[]> {
+  const value = (await cookies()).get(savedName)?.value
+  if (!value) return []
+  const items = value.split('.')
+  return items.length <= 75 && items.every((s) => /^[a-zA-Z0-9_-]{1,45}$/.test(s))
+    ? [...new Set(items)]
+    : []
+}
+export async function saveGuest(op: string, d: Input) {
+  ensure(op === 'pick' || op === 'remove')
+  const id = z
+    .string()
+    .regex(/^[a-zA-Z0-9_-]{1,45}$/)
+    .parse(d.variantId)
+  const ids = (await guestWishlist()).filter((x) => x !== id)
+  if (op === 'pick') {
+    ensure(
+      await db.variant.findFirst({ where: { id, active: true, product: publicWhere } }),
+      'Product unavailable',
+    )
+    ensure(ids.length < 75, 'Sign in for a larger wishlist.')
+    ids.unshift(id)
+  }
+  const jar = await cookies()
+  if (ids.length) jar.set(savedName, ids.join('.'), { ...options, maxAge: 60 * 86400 })
+  else jar.delete(savedName)
+  return { message: op === 'pick' ? 'Saved to wishlist' : 'Removed from wishlist' }
+}
 export async function mergeGuest(userId: string) {
   const jar = await cookies()
   const rows = await guestLines()
+  const saved = await guestWishlist()
   await db.$transaction(
     async (t) => {
+      if (saved.length) {
+        const variants = await t.variant.findMany({
+          where: { id: { in: saved }, active: true, product: publicWhere },
+          select: { id: true },
+        })
+        await t.pick.createMany({
+          data: variants.map((v) => ({ userId, kind: 'wishlist', variantId: v.id, qty: 1 })),
+          skipDuplicates: true,
+        })
+      }
       for (const { id, qty } of rows) {
         const key = { userId, kind: 'cart', variantId: id }
         const v = await t.variant.findFirst({ where: { id, active: true, product: publicWhere } })
@@ -107,9 +147,11 @@ export async function mergeGuest(userId: string) {
     { isolationLevel: 'Serializable' },
   )
   jar.delete(name)
+  jar.delete(savedName)
   jar.delete(reservation)
   return { message: 'Available items merged into your cart.' }
 }
 export async function hasGuest() {
-  return (await cookies()).has(name)
+  const jar = await cookies()
+  return jar.has(name) || jar.has(savedName)
 }

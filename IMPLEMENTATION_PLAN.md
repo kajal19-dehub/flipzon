@@ -80,4 +80,12 @@ Use the supplied guide sections 1–16 as acceptance criteria. Preserve source, 
 - [x] Verify Supabase transaction pooling against the hosted collection without changing inventory.
 - [x] Add a read-only Razorpay Orders check and a Render build identifier.
 - [x] Limit automatic recent product updates to signed-in buyers.
-- [ ] Complete a Razorpay Test Mode payment once the Orders API grants access.
+- [ ] Complete a Razorpay Test Mode payment and verify delivery of a payment event.
+
+## Catalog and shopping follow-up
+
+- [x] Add 48 products with separate primary and detail photos and check repeat imports.
+- [x] Keep product suggestions distinct and answer from store data on AI quota errors.
+- [x] Save and remove guest and buyer wishlist items and merge picks at login.
+- [x] Check seller draft, publish and archive behavior on buyer pages.
+- [x] Add a regression check for first-attempt mail dispatch when database and application clocks differ.

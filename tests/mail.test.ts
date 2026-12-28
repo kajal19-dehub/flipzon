@@ -44,6 +44,11 @@ test('a signup dispatches one personal greeting and a separate verification emai
   expect(notice).toMatchObject({ message: expect.stringContaining('Check your inbox') })
   expect(await authCommand('signup', data, null, schedule)).toEqual(notice)
   expect(ids).toHaveLength(2)
+  // Simulate a database clock slightly ahead of the application.
+  await db.mail.updateMany({
+    where: { id: { in: ids } },
+    data: { next: new Date(Date.now() + 5000) },
+  })
   await Promise.all([flush(ids), flush(ids)])
   await flush(ids)
   expect(messages).toHaveLength(2)

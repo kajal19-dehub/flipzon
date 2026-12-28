@@ -142,7 +142,7 @@ test('guest cart totals, checkout, isolated order and receipt', async ({ page, r
   await click(page, 'Remove')
   await expect(main.getByText('Your cart is empty')).toBeVisible()
 })
-test('seller creates draft then publishes', async ({ page }) => {
+test('seller creates draft then publishes', async ({ page, browser }) => {
   test.setTimeout(180000)
   await login(page, 'seller')
   const title = 'Test audio ' + randomUUID().slice(0, 8)
@@ -167,6 +167,7 @@ test('seller creates draft then publishes', async ({ page }) => {
     'tax',
   ])
     await page.locator('input[name=' + k + ']').fill(k === 'title' ? title : 'Sample value')
+  await page.locator('input[name=subcategory]').fill('Women')
   await page.locator('input[name=cost]').fill('250')
   for (const [name, value] of Object.entries({ sku: randomUUID(), price: '399', mrp: '499' }))
     await page.getByLabel(name, { exact: true }).fill(value)
@@ -174,10 +175,18 @@ test('seller creates draft then publishes', async ({ page }) => {
   await click(page, 'Save product')
   await expect(page.getByText(title + ' · draft')).toBeVisible()
   const p = await db.product.findFirstOrThrow({ where: { title } })
+  const shopper = await browser.newPage()
+  await login(shopper, 'buyer')
+  await shopper.goto('/shop')
+  await expect(shopper.getByText(title, { exact: true })).toHaveCount(0)
   await page.goto('/seller/products/' + p.id + '/edit')
   await page.locator('[name=status]').selectOption('published')
   await click(page, 'Save product')
   await expect(page.getByText(title + ' · published')).toBeVisible()
+  for (const path of ['/shop', '/shop/women', '/dashboard']) {
+    await shopper.goto(path)
+    await expect(shopper.getByText(title, { exact: true })).toBeVisible()
+  }
   await page.goto('/products/' + p.slug)
   await expect(page.getByRole('heading', { name: title })).toBeVisible()
   const result = await page.request.post('/api/do/listing', {
@@ -185,10 +194,44 @@ test('seller creates draft then publishes', async ({ page }) => {
     data: { archive: p.id },
   })
   expect(result.ok()).toBeTruthy()
+  await shopper.goto('/shop')
+  await expect(shopper.getByText(title, { exact: true })).toHaveCount(0)
+  await shopper.close()
+})
+test('wishlist persists through reload and login, then removes for buyers', async ({ page }) => {
+  await page.goto('/shop/women')
+  const card = page.locator('[data-product="open-air-lily"]')
+  await card.getByRole('button', { name: 'Add to wishlist' }).click()
+  await expect(card.getByRole('button', { name: 'Remove from wishlist' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
+  await page.goto('/wishlist')
+  await expect(page.getByText('Lily Wrap Dress', { exact: true })).toBeVisible()
+  await page.reload()
+  await page.getByRole('button', { name: 'Remove from wishlist' }).click()
+  await expect(page.getByText('Nothing here yet.')).toBeVisible()
+  await page.goto('/products/open-air-lily')
+  await page.getByRole('button', { name: 'Add to wishlist' }).first().click()
+  await expect(page.getByRole('link', { name: 'View wishlist' })).toBeVisible()
+  await login(page, 'buyer')
+  await expect(page.locator('.dashboard-links a[href="/wishlist"] strong')).toHaveText('1')
+  await page.goto('/wishlist')
+  await page.getByRole('button', { name: 'Remove from wishlist' }).click()
+  await expect(page.getByText('Nothing here yet.')).toBeVisible()
+  await page.goto('/products/open-air-lily')
+  await page.getByRole('button', { name: 'Add to wishlist' }).first().click()
+  await page.getByRole('link', { name: 'View wishlist' }).click()
+  await expect(page.getByText('Lily Wrap Dress', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Remove', exact: true }).click()
+  await expect(page.getByText('Nothing here yet.')).toBeVisible()
 })
 test('FAQ chat and deletion', async ({ page }) => {
   await page.goto('/')
   await click(page, 'Savia')
+  await click(page, 'Gifts under ₹2000')
+  await expect(page.locator('.chatlog a')).toHaveCount(6)
+  await expect(page.locator('.chatlog')).toContainText('in-stock matches')
   await click(page, 'Returns')
   await expect(page.getByText(/Refund requests require review/)).toBeVisible()
   await click(page, 'Delete history')

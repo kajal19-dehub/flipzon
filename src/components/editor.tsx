@@ -71,7 +71,25 @@ export function Editor({
         ).map((n) => (
           <label key={n}>
             {n}
-            <input required name={n} defaultValue={item?.[n]} />
+            <input
+              required
+              name={n}
+              defaultValue={item?.[n]}
+              list={n === 'subcategory' ? 'shop-departments' : undefined}
+            />
+            {n === 'subcategory' && (
+              <>
+                <datalist id="shop-departments">
+                  {['Women', 'Men', 'Accessories', 'Unisex'].map((name) => (
+                    <option key={name} value={name} />
+                  ))}
+                </datalist>
+                <small>
+                  Choose Women, Men, Accessories or Unisex for a shop tab. All published items
+                  appear in Shop all.
+                </small>
+              </>
+            )}
           </label>
         ))}
         <label>

@@ -98,10 +98,6 @@ export async function shopping(op: string, d: Input, u: Actor | null) {
       })
       ensure(v, 'Product unavailable')
       const old = await t.pick.findUnique({ where })
-      if (kind === 'wishlist' && old) {
-        await t.pick.delete({ where })
-        return { message: 'Removed from wishlist' }
-      }
       if (kind === 'compare' && !old)
         ensure((await t.pick.count({ where: { userId, kind } })) < 4, 'Compare up to four products')
       const qty =

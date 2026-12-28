@@ -5,7 +5,8 @@ import { FlipzonLogo } from '@/components/ui'
 import { StoreNav } from '@/components/store-nav'
 import { home } from '@/lib/shared'
 import { Merge } from '@/components/merge'
-import { guestLines, hasGuest } from '@/features/guest'
+import { WishlistProvider } from '@/components/wishlist'
+import { guestLines, hasGuest, guestWishlist } from '@/features/guest'
 import { Savia } from '@/components/savia'
 import { current, pendingAccount } from '@/lib/session'
 import { db } from '@/lib/db'
@@ -25,6 +26,22 @@ export default async function Layout({ children }: { children: ReactNode }) {
   const user = await current()
   const role = user?.role
   const dashboardRole = role || (await pendingAccount())?.role
+  const ids = user ? [] : await guestWishlist()
+  const saved = user
+    ? user.role === 'buyer'
+      ? (
+          await db.pick.findMany({
+            where: { userId: user.id, kind: 'wishlist' },
+            select: { variant: { select: { productId: true, id: true } } },
+          })
+        ).map((row) => row.variant)
+      : null
+    : ids.length
+      ? await db.variant.findMany({
+          where: { id: { in: ids } },
+          select: { productId: true, id: true },
+        })
+      : []
   const count = user
     ? (await db.pick.aggregate({ where: { kind: 'cart', userId: user.id }, _sum: { qty: true } }))
         ._sum.qty || 0
@@ -43,10 +60,14 @@ export default async function Layout({ children }: { children: ReactNode }) {
           Skip to content
         </a>
         <StoreNav account={dashboardRole ? home(dashboardRole) : ''} count={count} />
-        <main className="wrap" id="main">
-          {role === 'buyer' && (await hasGuest()) && <Merge />}
-          {children}
-        </main>
+        <WishlistProvider
+          saved={saved && Object.fromEntries(saved.map((v) => [v.productId, v.id]))}
+        >
+          <main className="wrap" id="main">
+            {role === 'buyer' && (await hasGuest()) && <Merge />}
+            {children}
+          </main>
+        </WishlistProvider>
         <footer className="store-footer">
           <div className="foot-grid">
             <FlipzonLogo />

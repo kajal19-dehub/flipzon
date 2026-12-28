@@ -1,6 +1,6 @@
 import { after } from 'next/server'
 import { flush } from '@/features/mail'
-import { guest, mergeGuest } from '@/features/guest'
+import { guest, mergeGuest, saveGuest } from '@/features/guest'
 import { contact } from '@/features/support'
 import { administer } from '@/features/admin'
 import { sellerAction } from '@/features/seller'
@@ -25,6 +25,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ op: str
     const d = z.record(z.string(), z.string().max(50000)).parse(await req.json().catch(() => null))
     if (!u && op === 'checkout') await limit('guest-checkout:' + source, 8)
     if (op === 'contact') return Response.json(await contact(d, source))
+    if (!u && d.kind === 'wishlist') return Response.json(await saveGuest(op, d))
     if (!u && d.kind === 'cart' && ['pick', 'quantity', 'remove'].includes(op))
       return Response.json(await guest(op, d))
     if (u?.role === 'buyer' && op === 'merge') return Response.json(await mergeGuest(u.id))

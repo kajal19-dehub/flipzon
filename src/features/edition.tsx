@@ -5,6 +5,7 @@ import { notFound } from 'next/navigation'
 import { db, money } from '@/lib/db'
 import { collection, edits, openAirId, studio, imagePath, photoCaption } from '@/lib/open-air'
 import { details, publicWhere, type Item } from './catalog'
+import { WishButton } from '@/components/wishlist'
 import { Cover } from '@/components/gallery'
 import { OrderBy, Reveal } from '@/components/edition'
 
@@ -42,7 +43,7 @@ export function ProductGrid({ items }: { items: Item[] }) {
       {items.map((item, i) => {
         const v = item.variants[0]
         return (
-          <article key={item.id}>
+          <article key={item.id} data-product={item.id}>
             <Cover
               href={'/products/' + item.slug}
               reveal={i % 4}
@@ -58,17 +59,42 @@ export function ProductGrid({ items }: { items: Item[] }) {
                 {!item.variants.some((v) => v.stock) && ' · Sold out'}
               </small>
             </Cover>
+            <WishButton compact productId={item.id} id={v.id} />
           </article>
         )
       })}
     </div>
   )
 }
+export async function sellerProducts(department?: string, take?: number) {
+  const matches = { equals: department, mode: 'insensitive' as const }
+  return db.product.findMany({
+    where: {
+      ...publicWhere,
+      id: { notIn: collection.map(openAirId) },
+      ...(department
+        ? {
+            OR: [
+              { category: { name: matches } },
+              { subcategory: { startsWith: department, mode: 'insensitive' as const } },
+              ...(department === 'accessories'
+                ? []
+                : [{ subcategory: { equals: 'unisex', mode: 'insensitive' as const } }]),
+            ],
+          }
+        : {}),
+    },
+    include: details,
+    orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+    take,
+  })
+}
 export async function Shop({ sub, sort }: { sub?: string; sort?: string }) {
   const tab = ['', 'women', 'men', 'accessories'].indexOf(sub || '')
   if (tab < 0) notFound()
-  const select = await openAir()
-  const items = select(tab ? edits[sub as keyof typeof edits] : collection)
+  const keys = tab ? edits[sub as keyof typeof edits] : collection
+  const [select, sellerItems] = await Promise.all([openAir(), sellerProducts(sub)])
+  const items = [...sellerItems, ...select(keys)]
   if (sort === 'low' || sort === 'high')
     items.sort((a, b) => (a.variants[0].price - b.variants[0].price) * (sort === 'low' ? 1 : -1))
   if (sort === 'name') items.sort((a, b) => a.title.localeCompare(b.title))

@@ -15,6 +15,7 @@ import {
   Undo2,
   UserRound,
 } from 'lucide-react'
+import { ProductGrid, sellerProducts } from './edition'
 import { db, money, paymentLabel } from '@/lib/db'
 import { Logout } from '@/components/form'
 import { PhotoView } from '@/components/gallery'
@@ -117,7 +118,7 @@ function Pending({ account }: { account: Identity }) {
 
 async function Purchases({ buyer }: { buyer: Actor }) {
   const userId = buyer.id
-  const [orders, orderCount, addresses, picks] = await Promise.all([
+  const [orders, orderCount, addresses, picks, newItems] = await Promise.all([
     db.purchase.findMany({
       where: { userId },
       orderBy: { createdAt: 'desc' },
@@ -152,6 +153,7 @@ async function Purchases({ buyer }: { buyer: Actor }) {
       where: { userId, kind: { in: ['cart', 'wishlist'] } },
       _sum: { qty: true },
     }),
+    sellerProducts(undefined, 4),
   ])
   const total = (kind: string) => picks.find((p) => p.kind === kind)?._sum.qty ?? 0
   const items = [
@@ -241,6 +243,17 @@ async function Purchases({ buyer }: { buyer: Actor }) {
           </Link>
         </aside>
       </div>
+      {newItems.length > 0 && (
+        <section className="stack">
+          <div className="between">
+            <h2>New from sellers</h2>
+            <Link href="/shop">
+              Shop all <ArrowRight size={16} />
+            </Link>
+          </div>
+          <ProductGrid items={newItems} />
+        </section>
+      )}
     </>
   )
 }

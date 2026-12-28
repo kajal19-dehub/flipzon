@@ -1,7 +1,8 @@
 'use client'
 import { useState, useEffect, useRef } from 'react'
 import { send, Form, useReady } from './form'
-import { Heart, ShoppingBag, X } from 'lucide-react'
+import { WishButton } from './wishlist'
+import { ShoppingBag, X } from 'lucide-react'
 import * as Dialog from '@radix-ui/react-dialog'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
@@ -9,11 +10,13 @@ import Image from 'next/image'
 import { money } from '@/lib/shared'
 import type { cartPreview } from '@/features/shopping'
 export function Actions({
+  productId,
   id,
   stock,
   detail = false,
   saveRecent = false,
 }: {
+  productId: string
   id: string
   stock: number
   detail?: boolean
@@ -108,14 +111,7 @@ export function Actions({
             </Dialog.Content>
           </Dialog.Portal>
         </Dialog.Root>
-        <button
-          className="icon"
-          disabled={busy}
-          aria-label="Toggle wishlist"
-          onClick={() => pick('wishlist')}
-        >
-          <Heart size={18} />
-        </button>
+        <WishButton id={id} productId={productId} />
         {detail && (
           <button disabled={busy} onClick={() => pick('compare')}>
             + Compare

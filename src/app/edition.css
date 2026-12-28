@@ -226,6 +226,47 @@ body .store-footer .savia {
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: clamp(30px, 4vw, 90px) var(--gap);
 }
+.pieces article {
+  position: relative;
+  min-width: 0;
+}
+.wish {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+.wish a {
+  text-decoration: underline;
+}
+.floating-wish {
+  position: absolute;
+  left: 8px;
+  top: 8px;
+  z-index: 2;
+}
+.floating-wish .icon {
+  background: var(--paper);
+  color: var(--type);
+  width: 36px;
+  height: 36px;
+  min-height: 36px;
+  box-shadow: 0 2px 9px #1111;
+}
+.wish .icon svg {
+  transition: transform 0.18s ease;
+}
+.wish .icon[aria-pressed='true'] svg {
+  transform: scale(1.12);
+}
+.wish .icon[aria-pressed='true'] {
+  color: #df4058;
+}
+.wish [role='alert'] {
+  background: var(--paper);
+  padding: 8px;
+  max-width: 110px;
+}
 .pieces a {
   display: block;
 }

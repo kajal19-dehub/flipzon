@@ -15,7 +15,7 @@ export function Merge() {
     }
   }, [router])
   return error ? (
-    <button onClick={() => location.reload()}>Cart sync failed. Retry</button>
+    <button onClick={() => location.reload()}>Saved items sync failed. Retry</button>
   ) : (
     <p role="status">Syncing available items…</p>
   )

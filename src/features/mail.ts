@@ -68,7 +68,9 @@ export async function flush(ids?: string[]) {
     where: {
       id: ids ? { in: ids } : undefined,
       state: 'queued',
-      next: { lte: new Date() },
+      // Signup dispatch runs immediately after commit. The database clock can be ahead
+      // of the app by a few milliseconds. Only retries need a due-time check here.
+      OR: [...(ids ? [{ attempts: 0 }] : []), { next: { lte: new Date() } }],
       attempts: { lt: 8 },
     },
     orderBy: { createdAt: 'asc' },

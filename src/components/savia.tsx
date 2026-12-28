@@ -5,7 +5,7 @@ import { useEffect, useState, useRef } from 'react'
 import { useReady } from './form'
 import Link from 'next/link'
 import type { Fact } from '@/features/savia'
-type Entry = { question: string; answer: string; cards?: Fact[] }
+type Entry = { question: string; answer: string; local?: boolean; cards?: Fact[] }
 export function Savia({ inline = false }: { inline?: boolean }) {
   const [open, toggle] = useState(inline),
     ready = useReady()
@@ -90,7 +90,10 @@ function Chat({ close }: { close: () => void }) {
         for (const line of lines) {
           const data = JSON.parse(line)
           if (data.error) throw Error(data.error)
-          if (data.text) entry.answer += data.text
+          if (data.text) {
+            entry.answer = data.local ? data.text : entry.answer + data.text
+            entry.local = data.local
+          }
           if (data.cards) entry.cards = data.cards
           if (data.done) complete = true
         }
@@ -109,8 +112,8 @@ function Chat({ close }: { close: () => void }) {
   return (
     <div className="stack chatbody">
       <small>
-        {info?.enabled ? 'AI · Review suggestions' : 'FAQ only · AI offline'} · Avoid personal
-        details
+        {items.at(-1)?.local || !info?.enabled ? 'Flipzon store help' : 'Review suggestions'} ·
+        Avoid personal details
       </small>
       <div ref={log} className="chatlog stack" aria-live="polite">
         {items.map((m, i) => (
@@ -130,9 +133,7 @@ function Chat({ close }: { close: () => void }) {
       <div className="row">
         {(info?.seller
           ? ['Low stock', 'Draft a listing']
-          : info?.enabled
-            ? ['Gifts under ₹2000', 'My orders']
-            : ['Track orders', 'Returns', 'Seller setup']
+          : ['Gifts under ₹2000', 'My orders', 'Returns']
         ).map((s) => (
           <button key={s} disabled={!info || busy} onClick={() => ask(s)}>
             {s}

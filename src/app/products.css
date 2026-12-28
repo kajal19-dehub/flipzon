@@ -56,6 +56,24 @@
   background: var(--page);
   border-radius: 12px;
 }
+.chatlog .pill {
+  white-space: normal;
+  text-align: left;
+  line-height: 1.4;
+  padding: 12px;
+  border-radius: 9px;
+}
+.chatlog .stack {
+  gap: 10px;
+}
+.chatbody .row {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.chatbody .row button {
+  font-size: 14px;
+  min-height: 36px;
+}
 .chatlog p {
   color: var(--ink);
 }

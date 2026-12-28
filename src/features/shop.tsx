@@ -26,7 +26,7 @@ export function Cards({ items }: { items: Item[] }) {
             </h3>
           </div>
           <Price v={p.variants[0]} />
-          <Actions id={p.variants[0].id} stock={p.variants[0].stock} />
+          <Actions productId={p.id} id={p.variants[0].id} stock={p.variants[0].stock} />
         </article>
       ))}
     </div>

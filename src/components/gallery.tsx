@@ -216,7 +216,7 @@ export function Gallery({
             </button>
           ))}
         </div>
-        <Actions detail saveRecent={saveRecent} stock={v.stock} id={v.id} />
+        <Actions productId={v.productId} detail saveRecent={saveRecent} stock={v.stock} id={v.id} />
         <small>SKU {v.sku}</small>
         {children}
       </div>

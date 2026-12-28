@@ -1,5 +1,15 @@
 # Flipzon progress
 
+## 28 December 2026 · Marketplace follow-up
+
+The original Savia gift search returned eight cards for four products and ended with an error. The configured OpenAI API returned HTTP 429 with credit_balance_exhausted. Local answers now use the catalog and store records even when generation fails. Restoring free-form generation requires API credit.
+
+Guest wishlist picks persist across reloads, merge into a verified buyer account and can be removed. Approved seller listings now appear in Shop all and matching tabs. The dashboard shows new seller products. Browser coverage includes a second account checking draft, published and archived states.
+
+The local 19-item test store accepted 48 additional listings and skipped every listing on a second import. All 96 new images are distinct WebP files. Inventory, prices and photography remain for testing. The first full browser run also exposed a seller email that missed immediate dispatch. The initial send now tolerates clock differences while retry delays still apply.
+
+The later Razorpay Test Mode check successfully opened payment methods and matched the provider order to the Flipzon receipt. The reservation was released without payment. Payment capture and provider webhook delivery remain unverified.
+
 ## 28 December 2026 · Hosted checkout
 
 The app now enables Prisma compatibility for Supabase transaction pooling on port 6543. Ten read-only transactions against the hosted store each returned 19 products with the original connection string. No data migration is needed.

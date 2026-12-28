@@ -6,9 +6,9 @@ test('catalog shows different images on hover, mouse exit and touch', async ({
 }) => {
   await page.goto('/shop')
   const grid = page.locator('.pieces')
-  const cards = grid.locator('article')
-  await expect(cards).toHaveCount(19)
-  const photos = await grid.locator('img').evaluateAll(async (nodes) =>
+  const cards = grid.locator('article[data-product^="open-air-"]')
+  await expect(cards).toHaveCount(67)
+  const photos = await cards.locator('img').evaluateAll(async (nodes) =>
     Promise.all(
       nodes.map(async (node) => {
         const img = node as HTMLImageElement
@@ -18,8 +18,8 @@ test('catalog shows different images on hover, mouse exit and touch', async ({
       }),
     ),
   )
-  expect(photos).toHaveLength(38)
-  expect(new Set(photos).size).toBe(38)
+  expect(photos).toHaveLength(134)
+  expect(new Set(photos).size).toBe(134)
   const first = cards.first()
   const alt = first.locator('img').nth(1)
   await first.hover()
