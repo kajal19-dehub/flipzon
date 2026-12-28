@@ -1,5 +1,13 @@
 # Flipzon progress
 
+## 28 December 2026 · Pending payments
+
+Added cancellation beside Resume payment and on the payment and order detail pages. Flipzon confirms ownership, checks any Razorpay order and rechecks the reservation in a serializable transaction before releasing stock. Cancellation leaves the cart intact and records the outcome in history. The cart, payment screen and order details also request a server expiry check when a hold runs out. These checks supplement the background worker.
+
+The local production build created two distinct Razorpay Test Mode orders from one guest cart. Cancelling each through the cart returned HTTP 200 and restored the reserved unit without collecting payment. Checked the layout at 375 and 1280 pixels.
+
+The isolated database tests cover double cancellation, other users, stale holds, failed payments, unavailable status, authorization, capture, late capture and a new checkout. A cancelled reservation does not initiate a refund or delete the provider order.
+
 ## 28 December 2026 · Marketplace follow-up
 
 The original Savia gift search returned eight cards for four products and ended with an error. The configured OpenAI API returned HTTP 429 with credit_balance_exhausted. Local answers now use the catalog and store records even when generation fails. Restoring free-form generation requires API credit.

@@ -44,6 +44,12 @@ test('buyer purchase to seller fulfilment', async ({ page }) => {
   await expect(page.locator('.cart-amount')).toHaveCount(2)
   await page.getByRole('link', { name: 'Buy now' }).click()
   await page.getByRole('button', { name: /Continue to test payment/ }).click()
+  await page.getByRole('button', { name: 'Cancel payment', exact: true }).click()
+  await page.getByRole('button', { name: 'Yes, cancel payment' }).click()
+  await expect(page).toHaveURL(/\/cart$/)
+  await expect(page.locator('.cart-item')).toHaveCount(2)
+  await page.getByRole('link', { name: 'Buy now' }).click()
+  await page.getByRole('button', { name: /Continue to test payment/ }).click()
   await page.getByRole('button', { name: /Simulate order/ }).click()
   await expect(page.getByRole('heading', { name: 'Test order placed' })).toBeVisible()
   await page.getByRole('link', { name: 'Order details' }).click()
@@ -141,6 +147,53 @@ test('guest cart totals, checkout, isolated order and receipt', async ({ page, r
   await expect(amount).toHaveText(money(variant.price))
   await click(page, 'Remove')
   await expect(main.getByText('Your cart is empty')).toBeVisible()
+})
+test('guest can cancel from the cart and start again, including after a stale hold', async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(120000)
+  await page.setViewportSize({ width: 360, height: 800 })
+  await page.goto('/products/open-air-loops')
+  await click(page, 'Add to cart')
+  await page.getByRole('dialog').getByRole('link', { name: 'Buy now' }).click()
+  const begin = async () => {
+    for (const [name, value] of Object.entries({
+      email: 'hold@example.test',
+      name: 'Buyer Test',
+      phone: '9999999999',
+      street: 'Test Lane',
+      city: 'Delhi',
+      state: 'Delhi',
+      pin: '110001',
+    }))
+      await page.locator('main input[name=' + name + ']').fill(value)
+    await page.getByRole('button', { name: /Continue to test payment/ }).click()
+    await expect(page).toHaveURL(/checkout\/pay\?id=/)
+    return new URL(page.url()).searchParams.get('id')!
+  }
+  const id = await begin()
+  const other = { headers: { origin: process.env.APP_URL! }, data: { id } }
+  expect((await request.post('/api/do/cancel-payment', other)).status()).toBe(403)
+  await page.goto('/orders/' + id)
+  await expect(page.getByRole('button', { name: 'Cancel payment' })).toBeVisible()
+  await page.goto('/cart')
+  await click(page, 'Cancel payment')
+  await click(page, 'Keep payment')
+  await expect(page.getByRole('link', { name: 'Resume payment' })).toBeVisible()
+  await click(page, 'Cancel payment')
+  await click(page, 'Yes, cancel payment')
+  await expect(page.getByRole('link', { name: 'Buy now' })).toBeVisible()
+  await expect(page.locator('.cart-item')).toHaveCount(1)
+  expect((await db.purchase.findUniqueOrThrow({ where: { id } })).status).toBe('cancelled')
+  await page.getByRole('link', { name: 'Buy now' }).click()
+  const second = await begin()
+  expect(second).not.toBe(id)
+  await db.purchase.update({ where: { id: second }, data: { expires: new Date(0) } })
+  await page.goto('/cart')
+  await expect(page.getByRole('link', { name: 'Buy now' })).toBeVisible()
+  expect((await db.purchase.findUniqueOrThrow({ where: { id: second } })).status).toBe('expired')
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
 })
 test('seller creates draft then publishes', async ({ page, browser }) => {
   test.setTimeout(180000)

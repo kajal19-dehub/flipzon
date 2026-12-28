@@ -89,7 +89,7 @@ export async function reserve(cart: string | GuestCart, d: Input) {
     }
     ensure(
       !(await t.purchase.findFirst({ where: { ...owner, status: 'pending' } })),
-      'A checkout is pending. Resume from Orders.',
+      'Resume or cancel your pending payment in the cart.',
     )
     const a =
       typeof cart === 'string' && d.address
@@ -136,19 +136,53 @@ const include = {
   user: true,
   parcels: { include: { lines: true, store: { include: { owner: true } } } },
 }
-export async function expire(id: string, reason: 'timeout' | 'access-denied' = 'timeout') {
-  return serial(async (t) => {
-    const order = await t.purchase.findUniqueOrThrow({ where: { id }, include })
-    if (order.status !== 'pending') return
-    if (reason === 'access-denied' ? order.provider !== null : order.expires > new Date()) return
-    await t.purchase.update({ where: { id }, data: { status: 'expired' } })
-    for (const p of order.parcels) {
-      await t.parcel.update({
-        where: { id: p.id },
-        data: { status: 'expired', events: { create: { status: 'expired' } } },
-      })
-      for (const l of p.lines) await adjust(t, l.variantId, l.qty, 'Release ' + order.id)
+type CloseReason = 'timeout' | 'access-denied' | 'cancel'
+export function expire(id: string, reason: Exclude<CloseReason, 'cancel'> = 'timeout') {
+  return closePending(id, reason)
+}
+
+// Check the gateway outside the transaction, then recheck ownership, status
+// and the exact provider order inside the stock-release transaction.
+async function closePending(id: string, reason: CloseReason, owner?: Owner) {
+  const where = { id, ...owner }
+  const current = await db.purchase.findFirst({ where })
+  ensure(current)
+  if (current.status !== 'pending') return current.status
+  if (reason === 'timeout' && current.expires > new Date()) return 'pending'
+  if (reason === 'access-denied' && current.provider) return 'pending'
+  let safeToRelease = true
+  if (current.provider) {
+    try {
+      const attempts = await reconcile(id)
+      safeToRelease = attempts.every((p) => p.status === 'failed' && !p.captured)
+    } catch {
+      throw new Problem(
+        'Could not verify this payment with Razorpay. Check payment status and try again.',
+      )
     }
+  }
+  return serial(async (t) => {
+    const order = await t.purchase.findFirst({
+      where,
+      include: { parcels: { include: { lines: true } } },
+    })
+    ensure(order)
+    if (order.status !== 'pending') return order.status
+    ensure(
+      !order.payment && order.provider === current.provider && safeToRelease,
+      'Razorpay is still processing this payment. Check its status before trying again.',
+    )
+    if (reason === 'timeout' && order.expires > new Date()) return 'pending'
+    const status = reason === 'cancel' ? 'cancelled' : 'expired'
+    await t.purchase.update({ where: { id }, data: { status } })
+    for (const parcel of order.parcels) {
+      await t.parcel.update({
+        where: { id: parcel.id },
+        data: { status, events: { create: { status } } },
+      })
+      for (const line of parcel.lines) await adjust(t, line.variantId, line.qty, 'Release ' + id)
+    }
+    return status
   })
 }
 const payment = z.object({
@@ -262,6 +296,7 @@ export async function reconcile(id: string, paymentId?: string, event?: string) 
     ensure(!paymentId || paymentId === p.id)
     await settle(id, (event || 'poll') + ':' + p.id + ':' + p.status, p)
   }
+  return payments
 }
 export async function webhook(raw: Buffer, sig: string, event: string) {
   ensure(signature(raw, sig, process.env.RAZORPAY_WEBHOOK_SECRET), 'Invalid signature')
@@ -298,9 +333,25 @@ export async function paymentCommand(op: string, d: Input, u: Actor | null) {
   if (u) allow(u, 'buyer')
   const owner: Owner | null = u ? { userId: u.id } : await guestOwner(op === 'checkout')
   ensure(owner)
+  if (op === 'cancel-payment' || op === 'expire-payment') {
+    const id = z.string().min(1).parse(d.id)
+    const status = await closePending(id, op === 'cancel-payment' ? 'cancel' : 'timeout', owner)
+    ensure(status !== 'pending', 'This payment is still pending. Refresh your cart.')
+    if (status === 'paid' || status === 'demo' || status === 'review')
+      return { go: '/orders/' + id }
+    return { message: status === 'cancelled' ? 'Payment cancelled' : 'Reservation expired' }
+  }
   const mode = paymentMode()
   ensure(mode !== 'disabled', 'Payments are not configured.')
   if (op === 'checkout') {
+    const stale = await db.purchase.findFirst({
+      where: { ...owner, status: 'pending', expires: { lte: new Date() } },
+      select: { id: true },
+    })
+    if (stale) {
+      const status = await closePending(stale.id, 'timeout', owner)
+      if (!['cancelled', 'expired'].includes(status)) return { go: '/orders/' + stale.id }
+    }
     const order = await reserve(
       'userId' in owner ? owner.userId : { ...owner, lines: await guestLines(true) },
       d,
@@ -355,8 +406,8 @@ export async function sweep() {
     orderBy: { expires: 'asc' },
   })) {
     try {
-      if (o.provider) await reconcile(o.id)
       if (o.expires <= new Date()) await expire(o.id)
+      else if (o.provider) await reconcile(o.id)
     } catch (e) {
       console.warn('Reconcile before release', o.id, e instanceof Problem ? 'provider' : 'pending')
     }

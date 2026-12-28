@@ -1,14 +1,21 @@
+import { cache } from 'react'
 import { notFound } from 'next/navigation'
 import type { Owner } from './guest'
 import { CreditCard, MapPin } from 'lucide-react'
 import Link from 'next/link'
 import { db, money } from '@/lib/db'
 import { Form } from '@/components/form'
+import { PendingPayment } from '@/components/pending-payment'
 import { Pay } from '@/components/pay'
 import { CTA } from '@/components/ui'
 import { paymentMode } from './payments'
 import { randomUUID } from 'crypto'
 import type { Address } from '@prisma/client'
+// Keep the server clock stable for this render, independent of the device clock.
+const requestTime = cache(() => Date.now())
+export function reservationTime(expires: Date) {
+  return Math.max(0, expires.getTime() - requestTime())
+}
 export function Checkout({
   addresses,
   total,
@@ -175,24 +182,29 @@ export async function PaymentPage({ owner, id }: { owner: Owner; id: string }) {
           <CTA href="/cart">Return to cart</CTA>
         </>
       )}
+      {(o.status === 'cancelled' || (o.status === 'expired' && o.provider)) && (
+        <CTA href="/cart">Return to cart</CTA>
+      )}
       {o.status === 'pending' && (
         <>
           <p>
             Reserved until {o.expires.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })} IST. No
             payment confirmed.
           </p>
-          {mode === 'disabled' || (mode === 'demo' && o.provider) ? (
-            <p>Payments unavailable. Check your order status later.</p>
-          ) : mode === 'demo' ? (
-            <Form op="pay-demo" values={values} label="Simulate order · no money charged" />
-          ) : o.provider ? (
-            <>
-              <Pay id={id} order={o.provider} keyId={process.env.RAZORPAY_KEY_ID || ''} />
-              <Form op="reconcile" values={values} label="Check payment status" />
-            </>
-          ) : (
-            <Form op="retry" values={values} label="Retry payment setup" />
-          )}
+          <PendingPayment id={id} remaining={reservationTime(o.expires)} backToCart>
+            {mode === 'disabled' || (mode === 'demo' && o.provider) ? (
+              <p>Payments unavailable. Check your order status later.</p>
+            ) : mode === 'demo' ? (
+              <Form op="pay-demo" values={values} label="Simulate order · no money charged" />
+            ) : o.provider ? (
+              <>
+                <Pay id={id} order={o.provider} keyId={process.env.RAZORPAY_KEY_ID || ''} />
+                <Form op="reconcile" values={values} label="Check payment status" />
+              </>
+            ) : (
+              <Form op="retry" values={values} label="Retry payment setup" />
+            )}
+          </PendingPayment>
         </>
       )}
       <CTA href={'/orders/' + id}>Order details</CTA>

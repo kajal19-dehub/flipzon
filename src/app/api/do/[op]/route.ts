@@ -36,7 +36,15 @@ export async function POST(req: Request, { params }: { params: Promise<{ op: str
           ? await sellerAction(op, d, u)
           : op === 'refund'
             ? await requestRefund(d, u)
-            : ['checkout', 'confirm', 'retry', 'reconcile', 'pay-demo'].includes(op)
+            : [
+                  'checkout',
+                  'confirm',
+                  'retry',
+                  'reconcile',
+                  'pay-demo',
+                  'cancel-payment',
+                  'expire-payment',
+                ].includes(op)
               ? await paymentCommand(op, d, u)
               : pickOps.includes(op)
                 ? await shopping(op, d, u)

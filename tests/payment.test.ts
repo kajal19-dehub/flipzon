@@ -10,6 +10,7 @@ import {
   webhook,
   signature,
   paymentMode,
+  paymentCommand,
 } from '@/features/payments'
 async function customer(ids: string[]) {
   const user = await db.user.create({
@@ -76,11 +77,12 @@ test('guest checkout rechecks prices and sends the reserved total to Razorpay on
     await prepare(order.id)
     await prepare(order.id)
     expect(fetchOrder).toHaveBeenCalledTimes(1)
+    vi.stubGlobal('fetch', async () => Response.json({ items: [] }))
+    await db.purchase.update({ where: { id: order.id }, data: { expires: new Date(0) } })
+    await expire(order.id)
   } finally {
     vi.unstubAllEnvs()
     vi.unstubAllGlobals()
-    await db.purchase.update({ where: { id: order.id }, data: { expires: new Date(0) } })
-    await expire(order.id)
   }
 })
 test('order access refusal releases reserved stock once and preserves the cart', async () => {
@@ -110,6 +112,88 @@ test('order access refusal releases reserved stock once and preserves the cart',
   } finally {
     vi.unstubAllEnvs()
     vi.unstubAllGlobals()
+  }
+})
+test('only the owner can cancel and release a reservation once, even with concurrent requests', async () => {
+  const { id, d } = await customer(['v0-0', 'v1-0'])
+  const actor = await db.user.findUniqueOrThrow({ where: { id }, include: { store: true } })
+  const stock = async () =>
+    db.variant.findMany({
+      where: { id: { in: ['v0-0', 'v1-0'] } },
+      select: { stock: true },
+      orderBy: { id: 'asc' },
+    })
+  const before = await stock()
+  const order = await reserve(id, d)
+  const cancel = () => paymentCommand('cancel-payment', { id: order.id }, actor)
+  await expect(
+    paymentCommand('cancel-payment', { id: order.id }, { ...actor, id: randomUUID() }),
+  ).rejects.toThrow('Access denied')
+  await expect(paymentCommand('expire-payment', { id: order.id }, actor)).rejects.toThrow(
+    'still pending',
+  )
+  await Promise.all([cancel(), cancel()])
+  expect(await stock()).toEqual(before)
+  expect(await db.parcel.count({ where: { purchaseId: order.id, status: 'cancelled' } })).toBe(2)
+  expect(await db.pick.count({ where: { userId: id, kind: 'cart' } })).toBe(2)
+  const fresh = await reserve(id, { ...d, attempt: randomUUID() })
+  expect(fresh.id).not.toBe(order.id)
+  await db.purchase.update({ where: { id: fresh.id }, data: { expires: new Date(0) } })
+  await paymentCommand('checkout', { ...d, attempt: randomUUID() }, actor)
+  expect(await db.purchase.count({ where: { userId: id, status: 'pending' } })).toBe(1)
+  expect(await db.purchase.count({ where: { userId: id, status: 'expired' } })).toBe(1)
+  const last = await db.purchase.findFirstOrThrow({ where: { userId: id, status: 'pending' } })
+  await paymentCommand('cancel-payment', { id: last.id }, actor)
+  expect(await stock()).toEqual(before)
+})
+test('cancellation checks Razorpay, protects authorized and captured payments and handles a late capture', async () => {
+  const { id, d } = await customer(['v1-0'])
+  const buyer = await db.user.findUniqueOrThrow({ where: { id }, include: { store: true } })
+  const stock = async () => (await db.variant.findUniqueOrThrow({ where: { id: 'v1-0' } })).stock
+  const before = await stock()
+  vi.stubEnv('RAZORPAY_KEY_ID', 'rzp_test_fixture')
+  vi.stubEnv('RAZORPAY_KEY_SECRET', 'fixture')
+  vi.stubEnv('RAZORPAY_WEBHOOK_SECRET', 'fixture')
+  try {
+    for (const captured of [false, true]) {
+      const order = await reserve(id, { ...d, attempt: randomUUID() })
+      const provider = 'order_' + order.id
+      await db.purchase.update({ where: { id: order.id }, data: { provider } })
+      const cancel = () => paymentCommand('cancel-payment', { id: order.id }, buyer)
+      const payment = {
+        id: 'pay_' + order.id,
+        order_id: provider,
+        status: 'captured',
+        captured: true,
+        currency: 'INR' as const,
+        amount: order.total,
+      }
+      vi.stubGlobal('fetch', async () => Response.json({}, { status: 503 }))
+      await expect(cancel()).rejects.toThrow('Could not verify')
+      vi.stubGlobal('fetch', async () =>
+        Response.json({ items: [{ ...payment, status: 'authorized', captured: false }] }),
+      )
+      await expect(cancel()).rejects.toThrow('still processing')
+      expect(await stock()).toBe(before - 1)
+      vi.stubGlobal('fetch', async () =>
+        Response.json({
+          items: [captured ? payment : { ...payment, status: 'failed', captured: false }],
+        }),
+      )
+      await cancel()
+      const status = async () =>
+        (await db.purchase.findUniqueOrThrow({ where: { id: order.id } })).status
+      expect(await status()).toBe(captured ? 'paid' : 'cancelled')
+      expect(await stock()).toBe(captured ? before - 1 : before)
+      if (!captured) {
+        await settle(order.id, 'late:' + order.id, payment)
+        expect(await status()).toBe('review')
+        expect(await stock()).toBe(before)
+      }
+    }
+  } finally {
+    vi.unstubAllGlobals()
+    vi.unstubAllEnvs()
   }
 })
 test('race on last unit and release exactly once', async () => {

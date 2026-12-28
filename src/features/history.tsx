@@ -1,6 +1,8 @@
 import { db, money, paymentLabel } from '@/lib/db'
 import type { Owner } from './guest'
 import { canCancel, canReturn, ownOrder } from './orders'
+import { reservationTime } from './checkout'
+import { PendingPayment } from '@/components/pending-payment'
 import { Form } from '@/components/form'
 import { CTA } from '@/components/ui'
 import Link from 'next/link'
@@ -56,7 +58,9 @@ export async function History({ owner, id }: { owner: Owner; id?: string }) {
         </p>
         <p>{o.destination}</p>
         {o.status === 'pending' ? (
-          <CTA href={'/checkout/pay?id=' + id}>Resume payment</CTA>
+          <PendingPayment id={id} remaining={reservationTime(o.expires)} backToCart>
+            <CTA href={'/checkout/pay?id=' + id}>Resume payment</CTA>
+          </PendingPayment>
         ) : (
           ['demo', 'paid'].includes(o.status) && (
             <a href={'/api/receipt/' + id} download>

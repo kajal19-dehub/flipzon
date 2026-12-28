@@ -7,7 +7,8 @@ import { Form } from '@/components/form'
 import { CartControls } from '@/components/cart-controls'
 import { guestLines, type Owner } from './guest'
 import { cartRows, priceCart } from './shopping'
-import { Checkout } from './checkout'
+import { PendingPayment } from '@/components/pending-payment'
+import { Checkout, reservationTime } from './checkout'
 
 export async function Cart({
   owner,
@@ -25,7 +26,7 @@ export async function Cart({
     owner &&
       db.purchase.findFirst({
         where: { ...owner, status: 'pending' },
-        select: { id: true, total: true },
+        select: { id: true, total: true, expires: true },
       }),
     checkout && userId ? db.address.findMany({ where: { userId } }) : [],
   ])
@@ -54,7 +55,13 @@ export async function Cart({
       {pending && (
         <div className="box between">
           <strong>Payment pending · {money(pending.total)}</strong>
-          <CTA href={'/checkout/pay?id=' + pending.id}>Resume payment</CTA>
+          <PendingPayment
+            key={pending.id}
+            id={pending.id}
+            remaining={reservationTime(pending.expires)}
+          >
+            <CTA href={'/checkout/pay?id=' + pending.id}>Resume payment</CTA>
+          </PendingPayment>
         </div>
       )}
       {missing.map((item) => (

@@ -89,3 +89,10 @@ Use the supplied guide sections 1–16 as acceptance criteria. Preserve source, 
 - [x] Save and remove guest and buyer wishlist items and merge picks at login.
 - [x] Check seller draft, publish and archive behavior on buyer pages.
 - [x] Add a regression check for first-attempt mail dispatch when database and application clocks differ.
+
+## Pending payment cancellation
+
+- [x] Add an owner-only cancellation action for unpaid guest and buyer reservations.
+- [x] Check Razorpay status before stock release, including automatic expiry.
+- [x] Protect captured payments and send late captures to review.
+- [x] Cover repeated requests, cross-account access and checkout after cancellation in tests.
