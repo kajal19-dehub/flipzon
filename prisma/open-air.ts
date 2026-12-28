@@ -1,9 +1,9 @@
 import 'dotenv/config'
-import { db, ensure, env } from '../src/lib/db'
-import { adjust } from '../src/features/catalog'
+import { db, ensure, env, type Tx } from '../src/lib/db'
+import { randomUUID } from 'node:crypto'
 import { edits, openAirId, imagePath } from '../src/lib/open-air'
 
-// Local styling collection. Prices are in rupees and can be edited in Seller Studio.
+// City in Motion collection. Prices are in rupees and can be edited in Seller Studio.
 const pieces: [string, string, string, number, string, string, string][] = [
   [
     'jacket',
@@ -47,7 +47,7 @@ const pieces: [string, string, string, number, string, string, string][] = [
     'Cocoa',
     2350,
     'skirt',
-    'knit-look',
+    'skirt-detail',
     'Soft folds and an ankle-skimming hem give this cocoa skirt room to move.',
   ],
   [
@@ -56,7 +56,7 @@ const pieces: [string, string, string, number, string, string, string][] = [
     'Midnight',
     900,
     'cap',
-    'chore-look',
+    'cap-detail',
     'A low-profile navy cap with a curved brim and tonal stitching.',
   ],
   [
@@ -74,7 +74,7 @@ const pieces: [string, string, string, number, string, string, string][] = [
     'Marigold',
     1200,
     'scarf',
-    'coat-look',
+    'scarf-detail',
     'A long golden scarf with fringed edges. Wrap twice for warmth or let the ends fall free.',
   ],
   [
@@ -83,7 +83,7 @@ const pieces: [string, string, string, number, string, string, string][] = [
     'Chilli red',
     2850,
     'bag',
-    'runner',
+    'bag-detail',
     'A crescent silhouette with a curved strap in deep red. Sits close against your side.',
   ],
   [
@@ -92,7 +92,7 @@ const pieces: [string, string, string, number, string, string, string][] = [
     'Chalk',
     1950,
     'trousers',
-    'runner',
+    'trousers-detail',
     'High-rise trousers with a generous leg and deep pleats through the front.',
   ],
   [
@@ -110,7 +110,7 @@ const pieces: [string, string, string, number, string, string, string][] = [
     'Charcoal',
     5950,
     'coat-look',
-    'fabric',
+    'coat-detail',
     'A long charcoal coat with wide lapels. The open front frames a knit or a bright scarf.',
   ],
   [
@@ -119,7 +119,7 @@ const pieces: [string, string, string, number, string, string, string][] = [
     'Natural',
     1650,
     'carry',
-    'knit-look',
+    'carry-detail',
     'A soft everyday shoulder bag with a broad strap and a roomy, unstructured shape.',
   ],
   [
@@ -128,7 +128,7 @@ const pieces: [string, string, string, number, string, string, string][] = [
     'Ivory',
     1250,
     'rib',
-    'fabric',
+    'rib-detail',
     'A sleeveless rib knit with a high folded neck. A close layer to wear under a coat.',
   ],
   [
@@ -137,7 +137,7 @@ const pieces: [string, string, string, number, string, string, string][] = [
     'Ink',
     2150,
     'denim',
-    'fabric',
+    'denim-detail',
     'Straight dark jeans with a clean finish and a long, easy leg.',
   ],
   [
@@ -146,7 +146,7 @@ const pieces: [string, string, string, number, string, string, string][] = [
     'Tortoise',
     1750,
     'flare',
-    'notes',
+    'flare-detail',
     'An oval frame in mottled amber and brown with softly tinted lenses.',
   ],
   [
@@ -155,7 +155,7 @@ const pieces: [string, string, string, number, string, string, string][] = [
     'Umber',
     3950,
     'satchel',
-    'fabric',
+    'satchel-detail',
     'A dark shoulder satchel with a structured flap and twin buckle details.',
   ],
   [
@@ -164,7 +164,7 @@ const pieces: [string, string, string, number, string, string, string][] = [
     'Ivory',
     850,
     'tee',
-    'chore-look',
+    'tee-detail',
     'A short-sleeved crewneck with a square cut and a relaxed shoulder.',
   ],
   [
@@ -173,7 +173,7 @@ const pieces: [string, string, string, number, string, string, string][] = [
     'Olive',
     3100,
     'chore-look',
-    'fabric',
+    'chore-detail',
     'A work jacket with roomy patch pockets. Wear open over a light layer on cooler days.',
   ],
 ]
@@ -190,53 +190,81 @@ export async function importOpenAir() {
         where: { id: 'seller', status: 'approved', owner: { email: 'seller@flipzon.test' } },
       })
       ensure(store, 'Local catalog store is missing.')
-      for (const [key, title, color, rupees, photo, look, description] of pieces) {
-        const id = openAirId(key)
-        if (await t.product.findUnique({ where: { id } })) continue
-        const accessory = edits.accessories.includes(key)
-        const sizes = accessory ? ['One size'] : ['S', 'M', 'L', 'XL']
-        const item = await t.product.create({
-          data: {
-            id,
-            slug: id,
-            storeId: store.id,
-            categoryId: accessory ? 'accessories' : 'fashion',
-            title,
-            description,
-            brand: 'Flipzon',
-            manufacturer: store.name,
-            specs: color,
-            subcategory: accessory ? 'Accessories' : edits.women.includes(key) ? 'Women' : 'Men',
-            status: 'published',
-            warranty: 'See store policy',
-            returns: 'See return policy',
-            shipping: 'Standard delivery',
-            dimensions: sizes.join(' / '),
-            weight: 'See packaging',
-            tax: 'Platform rate',
-            variants: {
-              create: sizes.map((size) => ({
-                sku: 'FZ-OA-' + key + '-' + size.replace(' ', ''),
-                price: rupees * 100,
-                mrp: rupees * 100,
-                color,
-                size,
-              })),
-            },
-            photos: {
-              create: [photo, look].map((image, position) => ({
-                position,
-                url: imagePath(image),
-                alt: position ? 'City in Motion · ' + title : title + ' in ' + color,
-                color,
-              })),
-            },
-          },
-          include: { variants: true },
-        })
-        for (const v of item.variants) await adjust(t, v.id, 5, 'Flipzon local catalog')
-      }
+      await insertCollection(t, store)
     },
     { timeout: 30000 },
   )
+}
+
+// Insert only missing products, preserving edited inventory and prices on subsequent runs.
+export async function insertCollection(t: Tx, store: { id: string; name: string }) {
+  const existing = await t.product.findMany({
+    where: { id: { in: pieces.map(([key]) => openAirId(key)) } },
+    select: { id: true, storeId: true },
+  })
+  ensure(
+    existing.every((item) => item.storeId === store.id),
+    'Collection belongs to another store',
+  )
+  const products = [],
+    variants = [],
+    photos = []
+  for (const [key, title, color, rupees, photo, look, description] of pieces) {
+    const id = openAirId(key)
+    if (existing.some((item) => item.id === id)) continue
+    const accessory = edits.accessories.includes(key)
+    const sizes = accessory ? ['One size'] : ['S', 'M', 'L', 'XL']
+    products.push({
+      id,
+      slug: id,
+      storeId: store.id,
+      categoryId: accessory ? 'accessories' : 'fashion',
+      title,
+      description,
+      brand: 'Flipzon',
+      manufacturer: store.name,
+      specs: color,
+      subcategory: accessory ? 'Accessories' : edits.women.includes(key) ? 'Women' : 'Men',
+      status: 'published',
+      warranty: 'See store policy',
+      returns: 'See return policy',
+      shipping: 'Standard delivery',
+      dimensions: sizes.join(' / '),
+      weight: 'See packaging',
+      tax: 'Platform rate',
+    })
+    for (const size of sizes)
+      variants.push({
+        id: randomUUID(),
+        productId: id,
+        sku: 'FZ-OA-' + key + '-' + size.replace(' ', ''),
+        price: rupees * 100,
+        mrp: rupees * 100,
+        color,
+        size,
+        stock: 5,
+      })
+    photos.push(
+      ...[photo, look].map((image, position) => ({
+        productId: id,
+        position,
+        url: imagePath(image),
+        alt: position ? 'City in Motion · ' + title : title + ' in ' + color,
+        color,
+      })),
+    )
+  }
+  if (products.length) {
+    await t.product.createMany({ data: products })
+    await t.variant.createMany({ data: variants })
+    await t.photo.createMany({ data: photos })
+    await t.adjustment.createMany({
+      data: variants.map((v) => ({
+        variantId: v.id,
+        change: v.stock,
+        reason: 'Initial Flipzon collection stock',
+      })),
+    })
+  }
+  return products.length
 }

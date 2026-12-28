@@ -83,6 +83,10 @@ export async function listing(d: Input, u: Actor | null) {
   )
   const rows = z.array(variant).min(1).max(30).parse(JSON.parse(d.variants))
   const photos = z.array(photo).min(1).max(10).parse(JSON.parse(d.photos))
+  ensure(
+    new Set(photos.map((p) => p.url)).size === photos.length,
+    'Choose a different photo for each view.',
+  )
   ensure(new Set(rows.map((v) => v.sku)).size === rows.length, 'Duplicate SKU')
   await db.$transaction(
     async (t) => {

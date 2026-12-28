@@ -92,6 +92,14 @@ Checked the rebuilt homepage at 15 widths from 320 to 1920 pixels and captured l
 
 Final clean-schema verification passed migrations, seed, lint, TypeScript, 17 unit and integration tests, worker runs, production build, credential scan and all 15 Chromium tests.
 
+## Product previews and Razorpay
+
+The two catalog grids now use a shared image switcher with distinct photos. A mouse hover previews the second view and leaving the card restores the first. The image button works with a keyboard or touch. [Alternate product views](docs/product-views.md) describes the new images. Browser coverage includes 38 unique image URLs across all 19 fashion products.
+
+The test publication command inserted 19 products into an isolated empty catalog and inserted zero on the second run. All variants began with five units. The system-owned store has no seller login. Both Prisma connections now target the same disposable schema in the verification script. A signed empty webhook was accepted by Render and an unsigned POST was rejected. This check does not verify event delivery from Razorpay.
+
+The Razorpay test Orders API returned HTTP 400 Access Denied during the checkout attempt. The app releases inventory after a definite refusal and retains the reservation for a timeout. A regression test verifies stock and cart behavior. No funds moved. A successful provider checkout remains unverified.
+
 ## Remaining verification and trade-offs
 
 - Docker Desktop was unavailable. Used isolated localhost PostgreSQL 18.7 on Windows. The alternative Compose path is documented and untested. Windows can lock trace files, so tracing is opt-in.

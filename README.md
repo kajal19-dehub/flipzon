@@ -12,6 +12,14 @@ The model portraits, campaign landscapes and accessories still life in `public/o
 
 The local showcase already has the 19 collection listings. Their order is defined in `src/lib/open-air.ts`. The optional import `npx.cmd tsx scripts/open-air.ts` targets only the local showcase or isolated QA schemas with the existing catalog seller. It skips existing items, including any seller edits. Initial INR prices and five units per variant are provisional local values. The release verifier seeds the collection automatically. Normal setup on an empty database keeps the catalog empty until listings are added.
 
+### Hosted test collection
+
+Set `APP_URL` and `NEXTAUTH_URL` to the exact HTTPS origin of the Render service. Set `DATABASE_URL` for the application and `DIRECT_URL` for migrations, both pointing to the intended database. Use the service origin plus `/api/webhook` in Razorpay Test Mode. A signed empty event verifies the shared secret. It cannot establish that the account can create orders or that Razorpay sends events to this URL.
+
+The explicit command `npx.cmd tsx scripts/publish-collection.ts --publish-for-testing` adds the 19 fashion listings to an empty catalog. It creates the two required categories, a default checkout policy and the Flipzon store with a non-login seller record. It does not import development passwords, customers or orders. Repeat runs preserve existing listings, stock and prices. Keep this command separate from Render startup. Before trading, assign the store to an approved seller who can receive notifications and fulfill orders. Confirm product images, stock levels, pricing and shipping settings first.
+
+The current payment integration accepts test keys only. A refusal to create an order releases the reservation. A timeout retains the reservation until expiry or reconciliation. If the order API returns Access Denied, check Test Mode account permissions and the key pair in the Razorpay Dashboard.
+
 ### Reopen the existing local showcase
 
 If `.env` points to a different database, the following PowerShell commands select the existing local showcase for this session only. Use them on the original Flipzon workspace with its local cluster and compiled build. They leave `.env` unchanged.

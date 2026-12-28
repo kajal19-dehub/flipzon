@@ -167,6 +167,14 @@ export async function PaymentPage({ owner, id }: { owner: Owner; id: string }) {
             : 'Payment · ' + o.status}
       </h1>
       <h2>{money(o.total)}</h2>
+      {o.status === 'expired' && !o.provider && (
+        <>
+          <p role="alert">
+            Razorpay checkout did not start. No payment was taken. Your items are still in the cart.
+          </p>
+          <CTA href="/cart">Return to cart</CTA>
+        </>
+      )}
       {o.status === 'pending' && (
         <>
           <p>

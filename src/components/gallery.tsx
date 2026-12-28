@@ -2,7 +2,8 @@
 import { Actions } from './bag'
 import Image from 'next/image'
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
+import Link from 'next/link'
 import * as Dialog from '@radix-ui/react-dialog'
 import { Maximize2, Images, X } from 'lucide-react'
 import { photoCaption } from '@/lib/open-air'
@@ -24,16 +25,78 @@ export function PhotoView({ p, eager = false }: { p: Photo; eager?: boolean }) {
     />
   )
 }
-export function Cover({ photos }: { photos: Photo[] }) {
-  const [second, toggle] = useState(false)
+type Preview = Pick<Photo, 'id' | 'url' | 'alt'>
+export function Cover({
+  photos,
+  href,
+  children,
+  reveal,
+  eager = false,
+}: {
+  photos: Preview[]
+  href?: string
+  children?: ReactNode
+  reveal?: number
+  eager?: boolean
+}) {
+  const [failed, setFailed] = useState<string[]>([])
+  const [second, setSecond] = useState(false)
+  const [override, setOverride] = useState<boolean | null>(null)
+  const primary = photos.find((p) => !failed.includes(p.url))
+  const alternate = photos.find((p) => p.url !== primary?.url && !failed.includes(p.url))
+  const showing = override ?? second
+  const images = primary ? (
+    [primary, alternate].map(
+      (p, i) =>
+        p && (
+          <Image
+            unoptimized
+            key={p.id}
+            src={p.url}
+            alt={i ? '' : photoCaption(p)}
+            width={400}
+            height={href ? 500 : 400}
+            loading={eager ? 'eager' : 'lazy'}
+            onError={() => setFailed((prev) => [...prev, p.url])}
+          />
+        ),
+    )
+  ) : (
+    <span>Image unavailable</span>
+  )
   return (
-    <div className={'cover ' + (second ? 'second' : '')}>
-      {photos.slice(0, 2).map((p) => (
-        <PhotoView key={p.id} p={p} />
-      ))}
-      {photos[1] && (
-        <button aria-label="Switch image" className="icon" onClick={() => toggle(!second)}>
-          <Images size={18} />
+    <div
+      className={href ? 'piece-preview' : 'cover'}
+      data-second={showing && !!alternate}
+      onPointerEnter={(e) => {
+        if (e.pointerType === 'mouse') setSecond(true)
+      }}
+      onPointerLeave={(e) => {
+        if (e.pointerType === 'mouse') {
+          setSecond(false)
+          setOverride(null)
+        }
+      }}
+    >
+      {href ? (
+        <Link href={href}>
+          <div className="piece-photo" data-reveal={reveal}>
+            {images}
+          </div>
+          {children}
+        </Link>
+      ) : (
+        images
+      )}
+      {alternate && (
+        <button
+          type="button"
+          className="icon switch-photo"
+          aria-label="Switch image"
+          aria-pressed={showing}
+          onClick={() => setOverride(!showing)}
+        >
+          <Images size={17} />
         </button>
       )}
     </div>

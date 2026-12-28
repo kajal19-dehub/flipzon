@@ -69,3 +69,12 @@ Use the supplied guide sections 1–16 as acceptance criteria. Preserve source, 
 - [x] Build a new masthead, three campaign slides, four shoppable outfits, new brand copy and account art.
 - [x] Verify day and night layouts, keyboard and touch interaction, product links and browser flows.
 - [x] Run the isolated backend checks and rebuild the local storefront and source archive.
+
+## Product previews and Razorpay
+
+- [x] Give all 19 collection pieces distinct secondary photos and replace repeated marketplace crops.
+- [x] Check hover, mouse exit, manual image switching and touch interaction.
+- [x] Test the 19-item import twice with no duplicate inventory or sample credentials.
+- [x] Pin migrations and application connections to the same isolated schema for verification.
+- [x] Check signed and unsigned Render webhook responses and handle explicit order rejection.
+- [ ] Complete a Razorpay Test Mode payment once the Orders API grants access.

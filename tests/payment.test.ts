@@ -83,6 +83,35 @@ test('guest checkout rechecks prices and sends the reserved total to Razorpay on
     await expire(order.id)
   }
 })
+test('order access refusal releases reserved stock once and preserves the cart', async () => {
+  const { id, d } = await customer(['v1-0'])
+  const stock = async () => (await db.variant.findUniqueOrThrow({ where: { id: 'v1-0' } })).stock
+  const initial = await stock()
+  const order = await reserve(id, d)
+  vi.stubEnv('RAZORPAY_KEY_ID', 'rzp_test_fixture')
+  vi.stubEnv('RAZORPAY_KEY_SECRET', 'fixture')
+  vi.stubEnv('RAZORPAY_WEBHOOK_SECRET', 'fixture')
+  try {
+    vi.stubGlobal('fetch', async () => {
+      throw Error('Timeout')
+    })
+    await expect(prepare(order.id)).rejects.toThrow('Timeout')
+    expect(await stock()).toBe(initial - 1)
+    vi.stubGlobal('fetch', async () =>
+      Response.json({ error: { description: 'Access Denied' } }, { status: 400 }),
+    )
+    await expect(prepare(order.id)).rejects.toThrow('Your cart is saved')
+    await expire(order.id, 'access-denied')
+    expect(await stock()).toBe(initial)
+    expect(await db.pick.count({ where: { userId: id, kind: 'cart' } })).toBe(1)
+    expect((await db.purchase.findUniqueOrThrow({ where: { id: order.id } })).status).toBe(
+      'expired',
+    )
+  } finally {
+    vi.unstubAllEnvs()
+    vi.unstubAllGlobals()
+  }
+})
 test('race on last unit and release exactly once', async () => {
   const v = await db.variant.create({
     data: {

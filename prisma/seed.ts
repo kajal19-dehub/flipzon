@@ -103,7 +103,6 @@ async function seed() {
       price = prices[i] * 100
     const sizes =
       cat === 4 ? ['UK 7', 'UK 8', 'UK 9'] : cat === 3 && i !== 15 ? ['S', 'M', 'L'] : ['Standard']
-    const hero = [0, 15, 25, 30].indexOf(i)
     await db.product.upsert({
       where: { slug },
       update: {},
@@ -174,10 +173,7 @@ async function seed() {
           })),
         },
         photos: {
-          create: [
-            '/' + i + '.webp',
-            hero >= 0 ? '/hero' + hero + '.webp' : '/detail' + i + '.webp',
-          ].map((url, position) => ({
+          create: ['/' + i + '.webp', '/detail' + i + '.webp'].map((url, position) => ({
             url,
             position,
             alt: title + (position ? ' · Detail' : ''),

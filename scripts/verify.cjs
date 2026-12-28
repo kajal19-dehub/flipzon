@@ -11,6 +11,7 @@ const port = 3107
 const app = 'http://localhost:' + port
 Object.assign(process.env, {
   DATABASE_URL: url.href,
+  DIRECT_URL: url.href,
   DEMO: 'true',
   APP_URL: app,
   NEXTAUTH_URL: app,

@@ -43,7 +43,14 @@ export async function mail(
   )
   const result = await t.mail.upsert({
     where: { key },
-    create: { key, recipient, subject, body },
+    // The test catalog has no seller inbox. Keep its notices out of the delivery queue.
+    create: {
+      key,
+      recipient,
+      subject,
+      body,
+      state: recipient === 'catalog@flipzon.invalid' ? 'local' : 'queued',
+    },
     update: {},
     select: { id: true },
   })

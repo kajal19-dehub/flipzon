@@ -261,14 +261,33 @@ body .store-footer .savia {
   color: var(--muted);
   font-size: 0.93em;
 }
+.piece-preview {
+  position: relative;
+}
+.piece-preview .switch-photo {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  background: var(--paper);
+  color: var(--type);
+  width: 36px;
+  height: 36px;
+  min-height: 36px;
+  box-shadow: 0 2px 9px #1111;
+}
+.piece-preview[data-second='true'] img + img,
 .pieces a:focus-visible .piece-photo img + img {
   opacity: 1;
   transform: none;
 }
 @media (hover: hover) {
-  .pieces a:hover .piece-photo img + img {
+  .piece-preview .switch-photo:not(:focus-visible) {
+    opacity: 0;
+    pointer-events: none;
+  }
+  .piece-preview:hover .switch-photo {
     opacity: 1;
-    transform: none;
+    pointer-events: auto;
   }
   .look-list a:hover img,
   .department-grid a:hover img {

@@ -5,6 +5,7 @@ import { notFound } from 'next/navigation'
 import { db, money } from '@/lib/db'
 import { collection, edits, openAirId, studio, imagePath, photoCaption } from '@/lib/open-air'
 import { details, publicWhere, type Item } from './catalog'
+import { Cover } from '@/components/gallery'
 import { OrderBy, Reveal } from '@/components/edition'
 
 export async function openAir() {
@@ -42,20 +43,12 @@ export function ProductGrid({ items }: { items: Item[] }) {
         const v = item.variants[0]
         return (
           <article key={item.id}>
-            <Link href={'/products/' + item.slug}>
-              <div className="piece-photo" data-reveal={i % 4}>
-                {item.photos.slice(0, 2).map((pic, n) => (
-                  <Image
-                    unoptimized
-                    key={pic.id}
-                    width={320}
-                    height={400}
-                    src={pic.url}
-                    alt={n ? '' : pic.alt}
-                    loading={i < 4 ? 'eager' : 'lazy'}
-                  />
-                ))}
-              </div>
+            <Cover
+              href={'/products/' + item.slug}
+              reveal={i % 4}
+              eager={i < 4}
+              photos={item.photos.map(({ id, url, alt }) => ({ id, url, alt }))}
+            >
               <div className="piece-title">
                 <h3>{item.title}</h3>
                 <span>{money(v.price)}</span>
@@ -64,7 +57,7 @@ export function ProductGrid({ items }: { items: Item[] }) {
                 {v.color}
                 {!item.variants.some((v) => v.stock) && ' · Sold out'}
               </small>
-            </Link>
+            </Cover>
           </article>
         )
       })}

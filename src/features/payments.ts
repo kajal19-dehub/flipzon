@@ -24,6 +24,7 @@ export function signature(payload: string | Buffer, hex: string, secret?: string
     Buffer.from(hex, 'hex'),
   )
 }
+class OrderAccessDenied extends Problem {}
 export async function provider(path: string, body?: object, refundKey?: string) {
   ensure(paymentMode() === 'test', 'Configure all Razorpay test credentials')
   const auth = Buffer.from(
@@ -40,6 +41,20 @@ export async function provider(path: string, body?: object, refundKey?: string) 
     cache: 'no-store',
     signal: AbortSignal.timeout(10000),
   })
+  if (path === 'orders' && body && !res.ok) {
+    const error = await res.json().catch(() => null)
+    if (
+      res.status === 401 ||
+      res.status === 403 ||
+      (res.status === 400 && error?.error?.description === 'Access Denied')
+    ) {
+      console.warn(
+        'Razorpay denied order creation. Check Test Mode credentials and account access.',
+        res.status,
+      )
+      throw new OrderAccessDenied('Razorpay could not start this payment. Your cart is saved.')
+    }
+  }
   ensure(res.ok, 'Razorpay could not confirm. Retry reconciliation.')
   return res.json()
 }
@@ -118,10 +133,11 @@ const include = {
   user: true,
   parcels: { include: { lines: true, store: { include: { owner: true } } } },
 }
-export async function expire(id: string) {
+export async function expire(id: string, reason: 'timeout' | 'access-denied' = 'timeout') {
   return serial(async (t) => {
     const order = await t.purchase.findUniqueOrThrow({ where: { id }, include })
-    if (order.status !== 'pending' || order.expires > new Date()) return
+    if (order.status !== 'pending') return
+    if (reason === 'access-denied' ? order.provider !== null : order.expires > new Date()) return
     await t.purchase.update({ where: { id }, data: { status: 'expired' } })
     for (const p of order.parcels) {
       await t.parcel.update({
@@ -255,13 +271,21 @@ export async function webhook(raw: Buffer, sig: string, event: string) {
 export async function prepare(id: string) {
   const order = await db.purchase.findUniqueOrThrow({ where: { id } })
   if (order.provider || order.status !== 'pending' || paymentMode() !== 'test') return
+  let response
+  try {
+    response = await provider('orders', { amount: order.total, currency: 'INR', receipt: id })
+  } catch (error) {
+    // Only release on a definitive refusal. A timeout can leave an order at the provider.
+    if (error instanceof OrderAccessDenied) await expire(id, 'access-denied')
+    throw error
+  }
   const data = z
     .object({
       id: z.string().regex(/^order_\w+$/),
       amount: z.literal(order.total),
       currency: z.literal('INR'),
     })
-    .parse(await provider('orders', { amount: order.total, currency: 'INR', receipt: id }))
+    .parse(response)
   await db.purchase.updateMany({
     where: { id, provider: null, status: 'pending' },
     data: { provider: data.id },
@@ -295,7 +319,12 @@ export async function paymentCommand(op: string, d: Input, u: Actor | null) {
       await settle(id, 'demo:' + id)
     } else if (op === 'retry') {
       ensure(order.expires > new Date(), 'Reservation expired')
-      await prepare(id)
+      try {
+        await prepare(id)
+      } catch (error) {
+        if (error instanceof OrderAccessDenied) return { go: '/checkout/failure?id=' + id }
+        throw error
+      }
       return { go: '/checkout/pay?id=' + id }
     } else {
       if (op === 'confirm')
